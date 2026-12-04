@@ -1,0 +1,996 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Multifamily Jeopardy">
+<style>:root{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}body{margin:0}[hidden]{display:none!important}</style>
+</head>
+<body>
+<title>Multifamily Jeopardy</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;600;700&family=Lexend:wght@400;500;700&display=swap">
+<style>
+/* Layout: one screen at a time (home → board → round break → Final Jeopardy). TV game-show look: blue cells on a black grid, gold values, white caps.
+   Same look as Kids Jeopardy, set up for teams at a work meeting. */
+:root {
+  --night: #040A33;
+  --night-dot: #0B1552;
+  --blue: #0A1BA6;
+  --blue-hi: #1B32D2;
+  --blue-deep: #06106B;
+  --line: #000000;
+  --gold: #FFC72C;
+  --white: #FFFFFF;
+  --soft: #C3CCFF;
+  --right: #1E9E5A;
+  --wrong: #7A1F2B;
+  --right-bg: #0E5A36;
+  --wrong-bg: #551520;
+  --font-display: "Oswald", "Arial Narrow", "Helvetica Neue", Impact, sans-serif;
+  --font-body: "Lexend", "Segoe UI", system-ui, -apple-system, sans-serif;
+  --r: 10px;
+  --stick: 0 6px 0 var(--line);
+  color-scheme: dark;
+}
+[hidden] { display: none !important; }
+html, body { height: 100%; }
+body {
+  background-color: var(--night);
+  background-image: radial-gradient(var(--night-dot) 2px, transparent 2.5px);
+  background-size: 28px 28px;
+  color: var(--white);
+  font-family: var(--font-body);
+  font-size: 17px;
+  -webkit-tap-highlight-color: transparent;
+  overflow-x: hidden;
+}
+button { font: inherit; color: inherit; cursor: pointer; touch-action: manipulation; }
+button:focus-visible, input:focus-visible { outline: 4px solid var(--gold); outline-offset: 3px; }
+h1, h2, h3 { font-family: var(--font-display); font-weight: 700; text-transform: uppercase; letter-spacing: .02em; text-wrap: balance; margin: 0; line-height: 1.05; }
+
+.wrap {
+  min-height: 100%;
+  box-sizing: border-box;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 18px 28px;
+  max-width: 1180px;
+  margin: 0 auto;
+}
+
+/* Buttons */
+.btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: .5em;
+  border: 3px solid var(--line); border-radius: var(--r);
+  background: var(--gold); color: var(--line);
+  font-family: var(--font-display); font-weight: 700; font-size: 1.35rem; text-transform: uppercase; letter-spacing: .03em;
+  padding: .4em 1.2em .38em; box-shadow: var(--stick);
+  transition: transform .08s, box-shadow .08s;
+}
+.btn:active { transform: translateY(4px); box-shadow: 0 2px 0 var(--line); }
+.btn[disabled] { opacity: .5; cursor: default; }
+.btn.big { font-size: 1.7rem; padding: .45em 1.5em .42em; }
+.btn.ghost { background: transparent; color: var(--white); border-color: var(--soft); box-shadow: none; font-size: 1.05rem; }
+.btn.ghost:active { transform: translateY(2px); }
+.btn.alt { background: var(--blue-hi); color: var(--white); }
+.btn.green { background: var(--right); color: var(--white); }
+.btn.red { background: var(--wrong); color: var(--white); }
+.btn.small { font-size: 1rem; padding: .32em .9em .3em; box-shadow: 0 4px 0 var(--line); }
+
+/* ---------- HOME ---------- */
+.logo { display: flex; flex-direction: column; align-items: center; gap: 8px; margin: 10px 0 22px; }
+.logo-word {
+  font-family: var(--font-display); font-weight: 700; text-transform: uppercase; letter-spacing: .02em;
+  font-size: clamp(3rem, 10vw, 5.6rem); line-height: .95; color: var(--gold);
+  text-shadow: 4px 4px 0 var(--line), 0 0 30px rgba(255, 199, 44, .25);
+  display: flex; flex-wrap: wrap; justify-content: center; gap: 0 .3em;
+}
+.logo-tag { color: var(--soft); font-size: 1.05rem; text-align: center; margin: 0; }
+
+.setup { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap: 18px; max-width: 1100px; margin: 0 auto; }
+.panel { background: var(--blue-deep); color: var(--white); border: 3px solid var(--line); border-radius: var(--r); box-shadow: var(--stick); padding: 18px 20px 20px; display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.panel h2 { font-size: 1.6rem; color: var(--gold); text-shadow: 2px 2px 0 var(--line); }
+.panel .hint { color: var(--soft); font-size: .92rem; margin: -6px 0 0; }
+.chips { display: flex; flex-wrap: wrap; gap: 10px; }
+.chip {
+  border: 3px solid var(--line); border-radius: 8px; background: var(--blue); color: var(--white);
+  padding: 7px 14px 6px; font-family: var(--font-display); font-weight: 600; font-size: 1.15rem; line-height: 1.15; text-transform: uppercase; letter-spacing: .02em;
+  display: flex; flex-direction: column; align-items: flex-start; text-align: left;
+}
+.chip small { font-family: var(--font-body); font-weight: 400; font-size: .76rem; color: var(--soft); text-transform: none; letter-spacing: 0; }
+.chip[aria-pressed="true"] { background: var(--gold); color: var(--line); box-shadow: 0 4px 0 var(--line); }
+.chip[aria-pressed="true"] small { color: var(--line); }
+.chip.round { min-width: 52px; align-items: center; }
+.chip.static { cursor: default; background: var(--blue); width: 100%; box-sizing: border-box; }
+.sub-h { margin: 4px 0 -4px; font-family: var(--font-display); font-weight: 600; text-transform: uppercase; letter-spacing: .03em; font-size: 1.1rem; color: var(--gold); }
+.names { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 1fr)); gap: 10px; }
+.names input {
+  width: 100%; box-sizing: border-box; font: inherit; font-size: 1.1rem; color: var(--line);
+  border: 3px solid var(--line); border-radius: 8px; padding: 8px 12px; background: var(--white);
+}
+.toggle { display: flex; align-items: center; gap: 12px; background: var(--blue); border: 3px solid var(--line); border-radius: 8px; padding: 10px 14px; text-align: left; color: var(--white); }
+.toggle .knob { flex: none; width: 52px; height: 30px; border-radius: 999px; border: 3px solid var(--line); background: var(--blue-deep); position: relative; transition: background .15s; }
+.toggle .knob::after { content: ""; position: absolute; top: 2px; left: 2px; width: 20px; height: 20px; border-radius: 50%; background: var(--white); border: 2px solid var(--line); transition: left .15s; }
+.toggle[aria-pressed="true"] .knob { background: var(--gold); }
+.toggle[aria-pressed="true"] .knob::after { left: 24px; }
+.toggle b { font-family: var(--font-display); font-weight: 600; font-size: 1.15rem; text-transform: uppercase; letter-spacing: .02em; display: block; }
+.toggle span.t { font-size: .85rem; color: var(--soft); }
+.start-row { display: flex; flex-direction: column; align-items: center; gap: 14px; margin-top: 26px; }
+
+/* ---------- BOARD ---------- */
+.topbar { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 14px; }
+.scores { display: flex; flex-wrap: wrap; gap: 10px; flex: 1 1 auto; }
+.score {
+  display: flex; align-items: center; gap: 10px; background: var(--blue-deep); border: 3px solid var(--line); border-radius: 8px; padding: 5px 14px 4px;
+  font-family: var(--font-display); font-weight: 600; font-size: 1.1rem; text-transform: uppercase; color: var(--soft);
+}
+.score .pts { font-size: 1.5rem; color: var(--white); font-variant-numeric: tabular-nums; }
+.score.turn { background: var(--gold); color: var(--line); box-shadow: 0 4px 0 var(--line); }
+.score.turn .pts { color: var(--line); }
+.turn-line { font-family: var(--font-display); font-weight: 600; text-transform: uppercase; letter-spacing: .03em; font-size: clamp(1.2rem, 3vw, 1.6rem); text-align: center; margin: 4px 0 12px; }
+.board {
+  display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: clamp(4px, .8vw, 8px);
+  background: var(--line); border: clamp(4px, .8vw, 8px) solid var(--line); border-radius: 6px; box-shadow: 0 0 0 2px var(--blue-deep), 0 10px 30px rgba(0, 0, 0, .5);
+}
+.col { display: grid; grid-template-rows: auto repeat(5, 1fr); gap: clamp(4px, .8vw, 8px); min-width: 0; }
+.cat-head {
+  background: var(--blue); color: var(--white); border-radius: 2px; margin-bottom: clamp(4px, .8vw, 8px);
+  min-height: clamp(70px, 13vh, 112px); display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 6px 4px; text-align: center;
+}
+.cat-head .e { font-size: clamp(1.3rem, 3.2vw, 2rem); line-height: 1; }
+.cat-head .n { font-family: var(--font-display); font-weight: 700; text-transform: uppercase; letter-spacing: .02em; font-size: clamp(.8rem, 2vw, 1.3rem); line-height: 1.05; overflow-wrap: anywhere; margin-top: 4px; text-shadow: 2px 2px 0 var(--line); }
+.tile {
+  border: 0; border-radius: 2px; background: var(--blue); color: var(--gold);
+  height: clamp(56px, 11vh, 104px); font-family: var(--font-display); font-weight: 700; font-size: clamp(1.4rem, 4.6vw, 3rem);
+  text-shadow: 3px 3px 0 var(--line); font-variant-numeric: tabular-nums; padding: 0; transition: background .1s;
+}
+.tile:active { background: var(--blue-hi); }
+.tile.done { background: var(--blue-deep); color: var(--soft); text-shadow: none; font-size: clamp(1rem, 2.6vw, 1.5rem); cursor: default; }
+.board-foot { display: flex; justify-content: center; margin-top: 18px; color: var(--soft); font-size: .92rem; text-align: center; }
+.round-tag { margin: 0 auto 6px; width: fit-content; font-family: var(--font-display); font-weight: 700; text-transform: uppercase; letter-spacing: .06em; font-size: 1rem; color: var(--soft); border: 2px solid var(--soft); border-radius: 6px; padding: 2px 12px 1px; }
+.round-tag.double { color: var(--line); background: var(--gold); border-color: var(--line); box-shadow: 0 3px 0 var(--line); font-size: 1.15rem; }
+
+/* Round break choices */
+.next-choices { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); gap: 14px; width: 100%; }
+.next-choice {
+  display: flex; flex-direction: column; gap: 6px; align-items: center; text-align: center; min-width: 0;
+  border: 3px solid var(--line); border-radius: var(--r); box-shadow: var(--stick); padding: 16px 16px 14px;
+  background: var(--gold); color: var(--line); transition: transform .08s, box-shadow .08s;
+}
+.next-choice b { font-family: var(--font-display); font-weight: 700; text-transform: uppercase; letter-spacing: .03em; font-size: 1.6rem; }
+.next-choice span { font-size: .98rem; line-height: 1.35; }
+.next-choice.alt { background: var(--blue-hi); color: var(--white); }
+.next-choice:active { transform: translateY(4px); box-shadow: 0 2px 0 var(--line); }
+
+/* ---------- CLUE MODAL ---------- */
+.modal { position: fixed; inset: 0; z-index: 20; background: rgba(0, 0, 0, .8); display: flex; align-items: center; justify-content: center; overflow-y: auto;
+  padding: max(16px, env(safe-area-inset-top, 0px)) max(16px, env(safe-area-inset-right, 0px)) max(16px, env(safe-area-inset-bottom, 0px)) max(16px, env(safe-area-inset-left, 0px)); }
+.clue {
+  background: var(--blue); color: var(--white); border: 4px solid var(--line); border-radius: 14px; box-shadow: 0 8px 0 var(--line);
+  width: 100%; max-width: 860px; padding: clamp(16px, 3.5vw, 32px); box-sizing: border-box; display: flex; flex-direction: column; gap: 16px; margin: auto;
+  animation: pop .25s ease-out;
+}
+@keyframes pop { from { transform: scale(.85); opacity: .4; } to { transform: scale(1); opacity: 1; } }
+.cat-pill { font-family: var(--font-display); font-weight: 600; font-size: 1rem; letter-spacing: .06em; text-transform: uppercase; border: 3px solid var(--line); border-radius: 6px; padding: 3px 12px 2px; background: var(--gold); color: var(--line); }
+.clue-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.clue-top .val { font-family: var(--font-display); font-weight: 700; font-size: 1.7rem; color: var(--gold); text-shadow: 2px 2px 0 var(--line); }
+.star-banner { background: var(--gold); color: var(--line); border: 3px solid var(--line); border-radius: 8px; text-align: center; font-family: var(--font-display); font-weight: 700; text-transform: uppercase; font-size: clamp(1.3rem, 3.5vw, 1.8rem); padding: 4px 10px 2px; }
+.who { font-family: var(--font-display); font-weight: 600; text-transform: uppercase; letter-spacing: .03em; font-size: 1.3rem; color: var(--soft); text-align: center; }
+.who small { display: block; font-size: .9rem; color: var(--gold); text-transform: none; letter-spacing: 0; margin-top: 2px; }
+.q { font-size: clamp(1.4rem, 3.6vw, 2.2rem); line-height: 1.3; text-align: center; margin: 0; font-weight: 500; text-shadow: 2px 2px 0 var(--line); }
+.choices { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; width: 100%; }
+@media (max-width: 560px) { .choices { grid-template-columns: 1fr; } }
+.choices.locked { pointer-events: none; }
+.choice {
+  border: 3px solid var(--line); border-radius: 10px; background: var(--blue-deep); box-shadow: 0 5px 0 var(--line); color: var(--white); box-sizing: border-box;
+  font-size: clamp(1.05rem, 2.6vw, 1.35rem); font-weight: 500; padding: 14px 14px 12px; text-align: left; display: flex; gap: 12px; align-items: center; min-height: 64px;
+}
+.choice .k { flex: none; width: 36px; height: 36px; border-radius: 50%; border: 3px solid var(--line); display: grid; place-items: center; font-family: var(--font-display); font-weight: 700; background: var(--gold); color: var(--line); font-size: 1.1rem; }
+.choice:active { transform: translateY(3px); box-shadow: 0 2px 0 var(--line); }
+.choice.right { background: var(--right); }
+.choice.wrong { background: var(--wrong); text-decoration: line-through; text-decoration-thickness: 2px; }
+.choice[disabled] { cursor: default; }
+.choice.dim { opacity: .45; }
+.result { border: 3px solid var(--line); border-radius: 10px; padding: 12px 16px; display: flex; flex-direction: column; gap: 6px; text-align: center; }
+.result.ok { background: var(--right-bg); }
+.result.no { background: var(--wrong-bg); }
+.result.pass { background: rgba(255,255,255,.1); }
+.result h3 { font-size: clamp(1.6rem, 4.5vw, 2.4rem); color: var(--gold); text-shadow: 2px 2px 0 var(--line); }
+.result p { margin: 0; font-size: 1.1rem; line-height: 1.45; }
+.result p b { background: var(--gold); color: var(--line); padding: 0 .2em; border-radius: 4px; }
+.clue-actions { display: flex; justify-content: center; gap: 12px; flex-wrap: wrap; }
+.say-hint { text-align: center; color: var(--soft); font-size: 1.05rem; margin: 0; }
+.answer-box { border: 3px solid var(--line); border-radius: 10px; background: var(--blue-deep); padding: 12px 16px; text-align: center; display: flex; flex-direction: column; gap: 4px; box-sizing: border-box; }
+.answer-box small { color: var(--soft); font-family: var(--font-display); text-transform: uppercase; letter-spacing: .05em; font-size: .95rem; }
+.answer-box b { font-family: var(--font-display); font-weight: 700; text-transform: uppercase; font-size: clamp(1.6rem, 4.5vw, 2.4rem); color: var(--gold); text-shadow: 2px 2px 0 var(--line); overflow-wrap: anywhere; }
+#clue .note { font-size: 1rem; color: var(--soft); margin: 0; text-align: center; }
+
+/* ---------- FINAL & END ---------- */
+.center-card { background: var(--blue); color: var(--white); border: 4px solid var(--line); border-radius: 14px; box-shadow: 0 8px 0 var(--line);
+  max-width: 820px; margin: 30px auto 0; padding: clamp(18px, 4vw, 36px); display: flex; flex-direction: column; align-items: center; gap: 16px; text-align: center; box-sizing: border-box; }
+.center-card h2 { font-size: clamp(2.2rem, 6vw, 3.4rem); color: var(--gold); text-shadow: 3px 3px 0 var(--line); }
+.center-card > p { margin: 0; font-size: 1.2rem; line-height: 1.45; max-width: 40ch; }
+.center-card .note { font-size: 1rem; color: var(--soft); }
+.center-card .answer-box { width: 100%; }
+.wagers { display: flex; flex-wrap: wrap; gap: 12px; justify-content: center; }
+.podium, .final-rows { display: flex; flex-direction: column; gap: 10px; width: 100%; max-width: 560px; }
+.podium .row, .frow { display: flex; align-items: center; gap: 12px; border: 3px solid var(--line); border-radius: 8px; padding: 8px 14px 6px; background: var(--blue-deep); font-family: var(--font-display); font-weight: 600; text-transform: uppercase; font-size: 1.4rem; flex-wrap: wrap; }
+.podium .row.win { background: var(--gold); color: var(--line); box-shadow: 0 4px 0 var(--line); }
+.podium .row .nm, .frow .nm { flex: 1; text-align: left; min-width: 0; overflow-wrap: anywhere; }
+.podium .row .nm small, .frow .nm small { display: block; font-family: var(--font-body); font-weight: 400; text-transform: none; font-size: .85rem; opacity: .8; }
+.podium .row .pts { font-variant-numeric: tabular-nums; }
+.frow { font-size: 1.2rem; }
+.frow input { width: 120px; box-sizing: border-box; font: inherit; font-size: 1.2rem; color: var(--line); background: var(--white); border: 3px solid var(--line); border-radius: 8px; padding: 6px 10px; text-align: right; }
+/* Final Jeopardy bets are typed on the shared screen, so they're hidden like a password until the reveal */
+.frow input.secret { -webkit-text-security: disc; text-security: disc; }
+.frow .pride { font-family: var(--font-body); font-weight: 400; text-transform: none; font-size: .95rem; color: var(--soft); }
+.judge { display: flex; gap: 8px; }
+.judge .chip { font-size: 1rem; align-items: center; }
+.judge .chip.okc[aria-pressed="true"] { background: var(--right); color: var(--white); }
+.judge .chip.noc[aria-pressed="true"] { background: var(--wrong); color: var(--white); }
+.trophy { font-size: clamp(4rem, 14vw, 6.5rem); line-height: 1; }
+
+#confetti { position: fixed; inset: 0; pointer-events: none; z-index: 40; width: 100%; height: 100%; }
+@media (prefers-reduced-motion: reduce) { .clue { animation: none; } }
+</style>
+
+<canvas id="confetti" aria-hidden="true"></canvas>
+
+<main class="wrap" id="app">
+  <!-- HOME -->
+  <section id="scr-home">
+    <div class="logo">
+      <div class="logo-word" aria-label="Multifamily Jeopardy"><span>Multifamily</span><span>Jeopardy</span></div>
+      <p class="logo-tag">Developer Sync · Year-End Edition</p>
+    </div>
+    <div class="setup">
+      <div class="panel">
+        <h2>Teams</h2>
+        <p class="hint">How many teams are playing? Give each one a name.</p>
+        <div class="chips" id="team-count" role="group" aria-label="Number of teams"></div>
+        <div class="names" id="names"></div>
+      </div>
+      <div class="panel">
+        <h2>House rules</h2>
+        <p class="sub-h">How teams answer</p>
+        <div class="chips" id="answers" role="group" aria-label="How teams answer"></div>
+        <p class="sub-h">Wrong answers</p>
+        <div class="chips" id="penalty" role="group" aria-label="Wrong answers"></div>
+        <button class="toggle" id="steal-toggle" type="button" aria-pressed="true">
+          <span class="knob" aria-hidden="true"></span>
+          <span><b>⚡ Steals</b><span class="t">After a wrong pick, the next team gets one chance to steal</span></span>
+        </button>
+        <button class="toggle" id="music-toggle" type="button" aria-pressed="true">
+          <span class="knob" aria-hidden="true"></span>
+          <span><b>Play Jeopardy music</b><span class="t">Home, thinking time, and Final Jeopardy. Starts after your first tap.</span></span>
+        </button>
+        <button class="toggle" id="read-toggle" type="button" aria-pressed="false">
+          <span class="knob" aria-hidden="true"></span>
+          <span><b>Read clues out loud</b><span class="t">The device reads each clue for the host</span></span>
+        </button>
+      </div>
+      <div class="panel">
+        <h2>Categories</h2>
+        <p class="hint">Round 1 and Double Jeopardy use these 5 categories, with different clues in each round.</p>
+        <div class="chips" id="cats"></div>
+      </div>
+    </div>
+    <div class="start-row">
+      <button class="btn big" id="go-play" type="button">▶ Start the game</button>
+      <button class="btn ghost" id="resume" type="button" hidden>Resume the game in progress</button>
+    </div>
+  </section>
+
+  <!-- BOARD -->
+  <section id="scr-board" hidden>
+    <div class="topbar">
+      <div class="scores" id="scores"></div>
+      <button class="btn ghost small" id="quit" type="button">🏠 Home</button>
+    </div>
+    <p class="round-tag" id="round-tag"></p>
+    <p class="turn-line" id="turn-line"></p>
+    <div class="board" id="board"></div>
+    <p class="board-foot">Host: tap a team's score to fix it after a judging call.</p>
+  </section>
+
+  <!-- ROUND BREAK / FINAL / END -->
+  <section id="scr-final" hidden>
+    <div class="center-card" id="final-card"></div>
+  </section>
+</main>
+
+<div class="modal" id="modal" hidden>
+  <div class="clue" id="clue" role="dialog" aria-modal="true" aria-labelledby="clue-q"></div>
+</div>
+
+<script>
+/* ===== Question bank =====
+   Each question: [difficulty 1–5, emoji, question, answer, [3 wrong answers], fact shown after answering]. <b> marks the answer in the fact.
+   Every category has two questions at each difficulty. Each game splits them at random: one goes on the Round 1 board,
+   the other on the Double Jeopardy board. Fannie Mae and DUS facts come from public Fannie Mae, FHFA, and Multifamily Guide sources. */
+const CATS = [
+ { id: "fannie", name: "Fannie Mae", emoji: "🏛️", sub: "History, mission, and the numbers", qs: [
+  [1, "🔤", "The nickname “Fannie Mae” comes from the initials of what official name?", "Federal National Mortgage Association", ["Federal National Mortgage Administration", "First National Mortgage Association", "Federal Network of Mortgage Agencies"], "FNMA stands for the <b>Federal National Mortgage Association</b>. Say F-N-M-A fast and you get “Fannie Mae.”"],
+  [1, "🏙️", "In which city is Fannie Mae headquartered?", "Washington, D.C.", ["Reston, Virginia", "New York City", "Plano, Texas"], "Fannie Mae's headquarters is in <b>Washington, D.C.</b> It also has large offices in Reston, Virginia, and Plano, Texas."],
+  [2, "🏢", "Fannie Mae Multifamily finances properties with at least how many units?", "5", ["2", "10", "25"], "Multifamily means properties with <b>5 or more units</b>. One to four units is single-family."],
+  [2, "👯", "Which Fannie Mae sibling was created by Congress in 1970?", "Freddie Mac", ["Ginnie Mae", "Sallie Mae", "Farmer Mac"], "<b>Freddie Mac</b>, the Federal Home Loan Mortgage Corporation, was created in 1970 to bring competition to the secondary market."],
+  [3, "🏦", "Fannie Mae doesn't lend to borrowers directly. It buys loans from lenders in which market?", "The secondary mortgage market", ["The primary mortgage market", "The repo market", "The money market"], "Fannie Mae works in the <b>secondary mortgage market</b>. Buying loans frees up lenders' cash so they can make more loans."],
+  [3, "🎩", "Fannie Mae was created in 1938, as part of the New Deal, under which president?", "Franklin D. Roosevelt", ["Herbert Hoover", "Harry Truman", "Dwight Eisenhower"], "Fannie Mae was born in 1938 under <b>Franklin D. Roosevelt</b> to bring money back into the housing market after the Great Depression."],
+  [4, "⚖️", "Since September 2008, Fannie Mae has been in conservatorship under which federal agency?", "FHFA", ["HUD", "The Federal Reserve", "The FDIC"], "The <b>FHFA</b> (Federal Housing Finance Agency) became Fannie Mae's conservator in September 2008, during the financial crisis."],
+  [4, "🧢", "For 2026, FHFA raised Fannie Mae's multifamily loan purchase cap to how much?", "$88 billion", ["$50 billion", "$73 billion", "$120 billion"], "FHFA set the 2026 cap at <b>$88 billion</b> each for Fannie Mae and Freddie Mac, up from $73 billion in 2025. Workforce housing loans don't count toward it."],
+  [5, "🏘️", "Fannie Mae's “Duty to Serve” covers rural housing, affordable housing preservation, and what third market?", "Manufactured housing", ["Student housing", "Seniors housing", "Vacation homes"], "The three Duty to Serve markets are <b>manufactured housing</b>, affordable housing preservation, and rural housing."],
+  [5, "📈", "Fannie Mae Multifamily did about how much in loan volume in 2025, its biggest year since 2020?", "$74 billion", ["$35 billion", "$55 billion", "$110 billion"], "Fannie Mae Multifamily provided about <b>$74 billion</b> in 2025, up 34% from about $55 billion in 2024."],
+ ]},
+ { id: "dus", name: "DUS Gateway", emoji: "🚪", sub: "The platform and our DUS lenders", qs: [
+  [1, "🔤", "In Fannie Mae's DUS program, what does DUS stand for?", "Delegated Underwriting and Servicing", ["Direct Underwriting System", "Delegated Underwriting Standards", "Debt Underwriting and Securitization"], "DUS stands for <b>Delegated Underwriting and Servicing</b>. Approved lenders underwrite, close, and service loans for Fannie Mae."],
+  [1, "🥇", "Which DUS lender was Fannie Mae's #1 multifamily producer in 2025, at about $8.95 billion?", "Walker & Dunlop", ["Wells Fargo", "CBRE Multifamily Capital", "Berkadia"], "<b>Walker & Dunlop</b> led all DUS lenders in 2025 with about $8.95 billion. Wells Fargo was second at about $7.75 billion."],
+  [2, "🤝", "Under standard DUS loss sharing, the lender typically takes on about what share of losses?", "One-third", ["None", "One-quarter", "One-half"], "DUS lenders typically share <b>one-third</b> of the losses on loans they deliver. Fannie Mae takes the other two-thirds."],
+  [2, "👥", "About how many lenders are approved for Fannie Mae's DUS program?", "About 24", ["About 8", "About 75", "About 200"], "The DUS network is <b>about two dozen</b> lenders. Basis Multifamily Finance became the 24th in 2022."],
+  [3, "🚚", "After commitment, lenders open which Fannie Mae app from the approved deal in DUS Gateway to deliver the loan?", "DUS Deliver", ["DUS Disclose", "DUS Express", "Loan Delivery Hub"], "Lenders launch <b>DUS Deliver</b> straight from the approved deal in DUS Gateway to finish delivery after commitment."],
+  [3, "📅", "In what year did Fannie Mae launch the DUS program?", "1988", ["1968", "1994", "2008"], "Fannie Mae announced DUS to lenders in April <b>1988</b>. It started packaging DUS loans into DUS MBS in 1994."],
+  [4, "📝", "If field net cash flow and underwritten net cash flow differ by more than the allowed tolerance, what must the lender submit in DUS Gateway?", "Waiver", ["Rate lock", "New appraisal", "Loan modification"], "Going past the NCF tolerance means submitting a <b>waiver</b> in DUS Gateway. Lenders can track their waiver requests there too."],
+  [4, "🧮", "When registering a loan in DUS Gateway, lenders submit which Fannie Mae tool if the pricing quote uses the property's affordability?", "Multifamily Affordability Estimator", ["Rent Roll Analyzer", "Green Rewards Calculator", "Affordable Pricing Matrix"], "The Guide says to register the loan in DUS Gateway and submit the <b>Multifamily Affordability Estimator</b> by the time you request an affordability-based quote or take an application."],
+  [5, "🏦", "Berkadia, a top DUS lender, is a joint venture of Jefferies and which famous company?", "Berkshire Hathaway", ["Goldman Sachs", "BlackRock", "JPMorgan Chase"], "Berkadia is owned by <b>Berkshire Hathaway</b> and Jefferies. The name blends Berkshire with Leucadia, Jefferies' former parent."],
+  [5, "🔒", "For structured transactions, DUS Gateway generates the commitment number once the rate lock reaches which status?", "Accepted", ["Registered", "Submitted", "Delivered"], "Per the Guide, DUS Gateway creates the commitment number after an <b>Accepted</b> rate lock status. Then you can print a Commitment Confirmation."],
+ ]},
+ { id: "sfdc", name: "Salesforce Best Practices", emoji: "☁️", sub: "Apex, limits, testing, and security", qs: [
+  [1, "✅", "What percentage of Apex code coverage do you need to deploy to production?", "75%", ["50%", "90%", "100%"], "You need at least <b>75%</b> code coverage to deploy Apex to production, and every trigger needs some coverage."],
+  [1, "🔁", "The first rule of bulkification: never put what inside a for loop?", "SOQL queries and DML statements", ["System.debug calls", "Comments", "Variable declarations"], "Keep <b>SOQL queries and DML statements</b> out of loops. Query once, build collections, and save records in bulk."],
+  [2, "🔢", "How many SOQL queries can one synchronous Apex transaction run?", "100", ["50", "150", "200"], "The synchronous limit is <b>100</b> SOQL queries per transaction. Async Apex gets 200."],
+  [2, "🔐", "Where should you store a callout's endpoint URL and authentication?", "Named Credentials", ["Custom Labels", "Hardcoded strings", "Static Resources"], "<b>Named Credentials</b> keep endpoints and auth out of your code, and admins can change them without a deployment."],
+  [3, "⚡", "What's the best-practice number of triggers per object?", "One", ["One per event", "One per developer", "As many as you need"], "Use <b>one</b> trigger per object that hands off to a handler class. Multiple triggers on one object run in no guaranteed order."],
+  [3, "🧪", "In a test, which pair of calls gives your code a fresh set of governor limits and forces async jobs to finish?", "Test.startTest() and Test.stopTest()", ["@TestSetup and @IsTest", "System.runAs() and System.assert()", "Test.isRunningTest() and Test.setMock()"], "Code between <b>Test.startTest() and Test.stopTest()</b> gets fresh limits, and stopTest() runs queued async work right away."],
+  [4, "⚙️", "Which option stores app configuration as records you can deploy with your metadata?", "Custom Metadata Types", ["Custom Settings", "Hardcoded constants", "Custom Objects"], "<b>Custom Metadata Type</b> records deploy with change sets, packages, and the CLI. Custom Settings data doesn't."],
+  [4, "📦", "What's the default number of records per Batch Apex execute() call?", "200", ["100", "500", "2,000"], "Batch Apex defaults to <b>200</b> records per chunk. You can set the scope as high as 2,000."],
+  [5, "🔗", "Which kind of async Apex can take sObjects as inputs and chain to another job, unlike @future?", "Queueable Apex", ["Scheduled Apex", "Apex triggers", "Visualforce controllers"], "<b>Queueable Apex</b> accepts non-primitive types like sObjects, returns a job ID, and can chain jobs."],
+  [5, "🧯", "Which error do you get when one transaction does DML on a setup object like User and a non-setup object like Account?", "MIXED_DML_OPERATION", ["Too many SOQL queries", "UNABLE_TO_LOCK_ROW", "Uncommitted work pending"], "That's a <b>MIXED_DML_OPERATION</b> error. In tests, wrap the setup-object DML in System.runAs(); in code, move it to async."],
+ ]},
+ { id: "ai", name: "AI", emoji: "🤖", sub: "LLMs, business use, and Agentforce", qs: [
+  [1, "🔤", "In ChatGPT, what does GPT stand for?", "Generative Pre-trained Transformer", ["General Purpose Technology", "Generative Predictive Text", "Guided Pattern Trainer"], "GPT stands for <b>Generative Pre-trained Transformer</b>."],
+  [1, "😵‍💫", "What do you call it when an AI confidently makes something up?", "Hallucination", ["Overfitting", "Model drift", "Inference"], "A made-up answer stated with confidence is a <b>hallucination</b>. Grounding the model in real data helps prevent it."],
+  [2, "📚", "In AI, what does RAG stand for?", "Retrieval-Augmented Generation", ["Rapid Agent Generation", "Reasoning And Grounding", "Recursive Answer Graph"], "<b>Retrieval-Augmented Generation</b> fetches relevant documents first, then has the model answer using them."],
+  [2, "🧑‍⚖️", "In business AI, what's the practice of having a person review or approve the AI's work before it takes effect?", "Human in the loop", ["Shadow mode", "Zero-shot", "Autopilot"], "Keeping a <b>human in the loop</b> is a core best practice for high-stakes decisions, like anything touching money or customers."],
+  [3, "🛡️", "What's the Salesforce layer that masks sensitive data and keeps LLM providers from retaining your prompts?", "Einstein Trust Layer", ["Salesforce Shield", "Agentforce Firewall", "Data Cloud Vault"], "The <b>Einstein Trust Layer</b> handles data masking, zero data retention, toxicity detection, and audit trails for Agentforce."],
+  [3, "📄", "Which 2017 Google paper introduced the Transformer architecture?", "“Attention Is All You Need”", ["“Computing Machinery and Intelligence”", "“Deep Learning”", "“Language Models Are Few-Shot Learners”"], "<b>“Attention Is All You Need”</b> (2017) introduced the Transformer, the “T” in GPT."],
+  [4, "🧠", "What's the name of the reasoning engine at the heart of Agentforce?", "Atlas Reasoning Engine", ["Einstein Copilot Engine", "Apex Brain", "Nova Planner"], "The <b>Atlas Reasoning Engine</b> works out what the user wants, makes a plan, and picks which actions to run."],
+  [4, "💉", "Which attack hides instructions inside content an AI reads, like an email or web page, to hijack it?", "Prompt injection", ["SQL injection", "Phishing", "Model collapse"], "<b>Prompt injection</b> is the top security risk for AI agents. Treat anything the agent reads as data, not commands."],
+  [5, "🧩", "What annotation lets an Agentforce agent call an Apex method as an action?", "@InvocableMethod", ["@AuraEnabled", "@RemoteAction", "@future"], "Mark the method with <b>@InvocableMethod</b>, the same annotation Flow uses, and it can become an agent action."],
+  [5, "🗂️", "In Agentforce, what do you call the groups of jobs an agent can handle, each with its own instructions and actions?", "Topics", ["Skills", "Playbooks", "Queues"], "An agent's jobs are organized into <b>topics</b>. Each one has a description, instructions, and the actions it may use."],
+ ]},
+ { id: "agentic", name: "Agentic Coding", emoji: "⌨️", sub: "AI agents that write code", qs: [
+  [1, "🎧", "Andrej Karpathy coined what term in 2025 for building software by describing it and accepting what the AI writes?", "Vibe coding", ["Pair programming", "Mob programming", "Prompt golf"], "Karpathy coined <b>vibe coding</b> in February 2025: “fully give in to the vibes” and forget the code exists."],
+  [1, "💻", "What is Anthropic's agentic coding tool that works in your terminal?", "Claude Code", ["GitHub Copilot", "Cursor", "Gemini CLI"], "<b>Claude Code</b> reads your codebase, edits files, and runs commands from the terminal, IDE, or desktop app."],
+  [2, "🔌", "In agentic AI, what does MCP stand for?", "Model Context Protocol", ["Multi-Agent Control Plane", "Machine Code Pipeline", "Model Compute Platform"], "The <b>Model Context Protocol</b>, released by Anthropic in November 2024, is an open standard for connecting AI to tools and data."],
+  [2, "🧪", "A favorite agentic workflow: have the agent write what first, check that they fail, then write code until they pass?", "Tests", ["Comments", "Release notes", "Commit messages"], "Having the agent write <b>tests</b> first gives it a clear target and a way to check its own work."],
+  [3, "📄", "Which file does Claude Code read at startup for a project's instructions and conventions?", "CLAUDE.md", ["README.md", "PROMPT.md", ".clauderc"], "<b>CLAUDE.md</b> holds a project's build commands, conventions, and rules, and Claude Code loads it automatically."],
+  [3, "🌳", "Which Git feature checks out several branches in separate folders, so multiple agents can work in parallel?", "git worktree", ["git stash", "git submodule", "git bisect"], "<b>git worktree</b> gives each agent its own folder and branch, so their changes don't collide."],
+  [4, "🏁", "Which benchmark scores coding agents on fixing real GitHub issues from open-source Python projects?", "SWE-bench", ["HumanEval", "MMLU", "ImageNet"], "<b>SWE-bench</b> gives agents real GitHub issues and checks the fix against the project's own tests."],
+  [4, "🌀", "What did Salesforce name its agentic coding environment, announced in 2025?", "Agentforce Vibes", ["Einstein Code Studio", "Apex Copilot", "Trailhead Code"], "<b>Agentforce Vibes</b> brings vibe coding to Salesforce development, building on Agentforce for Developers."],
+  [5, "🔑", "Which security principle says to give a coding agent only the access and permissions it needs?", "Least privilege", ["Open by default", "Defense in depth", "Single sign-on"], "<b>Least privilege</b>: scope the agent's tools, credentials, and file access to the task, and keep it away from production."],
+  [5, "🗜️", "When a long agent session nears its context limit, what's it called when the agent summarizes older history to free up room?", "Compaction", ["Garbage collection", "Tokenization", "Quantization"], "<b>Compaction</b> condenses earlier conversation into a summary so the agent can keep working without losing the thread."],
+ ]},
+];
+
+/* Final Jeopardy: each game picks one at random. Each has its own category, separate from the board. */
+const FINALS = [
+  { name: "Housing History", emoji: "🏠", q: [5, "🏠", "When Fannie Mae became a shareholder-owned company in 1968, which government corporation was split off to guarantee FHA and VA loans?", "Ginnie Mae", ["Freddie Mac", "Sallie Mae", "Farmer Mac"], "<b>Ginnie Mae</b>, the Government National Mortgage Association, was split off in 1968 and still sits inside HUD."] },
+  { name: "Salesforce History", emoji: "☁️", q: [5, "☁️", "Marc Benioff and his cofounders started Salesforce in 1999 in a rented apartment in which city?", "San Francisco", ["Seattle", "Palo Alto", "San Jose"], "Salesforce started in a <b>San Francisco</b> apartment on Telegraph Hill in 1999."] },
+  { name: "Computing Pioneers", emoji: "🧮", q: [5, "🧮", "In 1950, which mathematician proposed the “imitation game” to test whether machines can think?", "Alan Turing", ["Ada Lovelace", "John von Neumann", "Claude Shannon"], "<b>Alan Turing</b> proposed the imitation game, now called the Turing test, in his 1950 paper “Computing Machinery and Intelligence.”"] },
+];
+
+const VALUES = [100, 200, 300, 400, 500];
+const CHEERS = ["Correct!", "Nailed it!", "Ship it! 🚀", "All tests passing!", "Merged to main!", "Deployed to prod!"];
+const COMFORT = ["Build failed!", "Not quite!", "Rolled back!", "Close, but no merge."];
+const DEFAULT_NAMES = ["Team 1", "Team 2", "Team 3", "Team 4", "Team 5", "Team 6"];
+const ANSWER_STYLES = [
+  { id: "pick", name: "Pick from 4 choices", sub: "Teams confer, then pick a letter" },
+  { id: "say",  name: "Say it out loud",     sub: "Classic Jeopardy: reveal, then judge" },
+];
+const PENALTIES = [
+  { id: "off", name: "No penalty",         sub: "A miss is just 0 points" },
+  { id: "all", name: "Misses lose points", sub: "Real Jeopardy rules" },
+];
+const EMO_RE = /(?:[\u{1F000}-\u{1FAFF}\u{2190}-\u{21FF}\u{2300}-\u{23FF}\u{2600}-\u{27BF}\u{2B00}-\u{2BFF}]|️|‍)/gu;
+
+/* ===== Saved settings and game (this device only) ===== */
+function load(key, fallback) { try { const v = localStorage.getItem(key); return v ? JSON.parse(v) : fallback; } catch (e) { return fallback; } }
+function save(key, val) { try { localStorage.setItem(key, JSON.stringify(val)); } catch (e) {} }
+let prefs = Object.assign({ count: 3, names: DEFAULT_NAMES.slice(), say: "pick", penalty: "all", steal: true, read: false, music: true }, load("mfj-prefs", {}));
+
+/* ===== Game state ===== */
+let S = null; // { screen, teams, cols, nextCols, past, stars, turn, round, say, steal, penalty, final }
+/* The game is saved after every square, so a refresh or a closed tab mid-meeting can pick up where it left off. */
+const saveGame = () => { if (S) save("mfj-game", S); };
+
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const plain = (s) => s.replace(/<[^>]+>/g, "");
+const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
+function shuffle(a) { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
+const catById = (id) => CATS.find((c) => c.id === id);
+
+/* Question by key ("catId-index"). */
+function qk(key) {
+  const cut = key.lastIndexOf("-"), cat = catById(key.slice(0, cut));
+  const [g, e, text, a, w, f] = cat.qs[+key.slice(cut + 1)];
+  return { cat, g, e, text, a, w, f, key };
+}
+function finalItem() {
+  const fin = FINALS[S.final.i], [g, e, text, a, w, f] = fin.q;
+  return { fin, g, e, text, a, w, f, key: "final-" + S.final.i };
+}
+
+/* Both boards at once: for each category and difficulty, one question goes to Round 1 and the other to Double Jeopardy. */
+function buildRounds() {
+  const r1 = [], r2 = [];
+  CATS.forEach((cat) => {
+    const a = [], b = [];
+    [1, 2, 3, 4, 5].forEach((d) => {
+      const idx = shuffle(cat.qs.map((q, i) => (q[0] === d ? i : -1)).filter((i) => i >= 0));
+      a.push(idx[0]); b.push(idx[1] ?? idx[0]);
+    });
+    r1.push(column(cat, a, 1)); r2.push(column(cat, b, 2));
+  });
+  return [r1, r2];
+}
+const column = (cat, idxs, mult) => ({ cat: cat.id, clues: idxs.map((i, r) => ({ k: cat.id + "-" + i, value: VALUES[r] * mult, done: false, ok: null, by: null })) });
+/* Daily Double squares go in different columns, never in the top (easiest) row. */
+function placeStars(n) {
+  return shuffle([0, 1, 2, 3, 4]).slice(0, n).map((c) => ({ c, r: 1 + Math.floor(Math.random() * 4) }));
+}
+
+function newGame() {
+  const [r1, r2] = buildRounds();
+  S = {
+    screen: "board",
+    teams: prefs.names.slice(0, prefs.count).map((n, i) => ({ name: (n || "").trim() || DEFAULT_NAMES[i], score: 0 })),
+    say: prefs.say === "say",
+    steal: !!prefs.steal,
+    penalty: prefs.penalty,
+    round: 1,
+    cols: r1,
+    nextCols: r2,
+    past: [],
+    stars: placeStars(1),
+    turn: 0,
+    final: { i: Math.floor(Math.random() * FINALS.length), step: 0, wagers: [], results: [] },
+  };
+}
+
+/* Double Jeopardy: same categories, new clues, double values, two Daily Double squares. Lowest score picks first. */
+function startDoubleRound() {
+  S.past = S.cols;
+  S.cols = S.nextCols;
+  S.stars = placeStars(2);
+  S.round = 2;
+  const low = Math.min(...S.teams.map((t) => t.score));
+  S.turn = S.teams.findIndex((t) => t.score === low);
+  startBoard();
+}
+
+/* ===== Speech & sound ===== */
+const canSpeak = "speechSynthesis" in window && "SpeechSynthesisUtterance" in window;
+// A local recording, shared by all music cues. See assets/audio/README.md for its source.
+const themeMusic = new Audio("assets/audio/jeopardy-think.mp3");
+themeMusic.preload = "auto";
+themeMusic.loop = true;
+themeMusic.volume = 0.28;
+let musicCue = null, speechActive = false, speechToken = 0, questionReadTimer = null;
+function syncMusic() {
+  if (!prefs.music || !musicCue || speechActive || document.hidden) { themeMusic.pause(); return; }
+  // Autoplay may be blocked until a tap/key press. Keep the cue and retry on that interaction.
+  if (themeMusic.paused) {
+    try { themeMusic.play()?.catch(() => {}); } catch (e) {}
+  }
+}
+function setMusic(cue) {
+  if (cue !== musicCue) {
+    themeMusic.pause();
+    try { themeMusic.currentTime = 0; } catch (e) {}
+    musicCue = cue;
+  }
+  syncMusic();
+}
+// Safari recognizes completed taps/clicks. Capture them before a Start button changes the cue.
+document.addEventListener("click", syncMusic, true);
+document.addEventListener("touchend", syncMusic, { capture: true, passive: true });
+document.addEventListener("keydown", syncMusic, true);
+document.addEventListener("visibilitychange", syncMusic);
+function speak(text) {
+  hush();
+  if (!canSpeak) { syncMusic(); return; }
+  const token = speechToken;
+  const finished = () => { if (token === speechToken) { speechActive = false; syncMusic(); } };
+  try {
+    speechActive = true;
+    syncMusic();
+    const u = new SpeechSynthesisUtterance(plain(text).replace(EMO_RE, "").replace(/\s+/g, " ").trim());
+    u.rate = 0.95; u.pitch = 1;
+    u.onend = u.onerror = finished;
+    speechSynthesis.speak(u);
+  } catch (e) { finished(); }
+}
+function hush() {
+  clearTimeout(questionReadTimer); questionReadTimer = null;
+  speechToken++; speechActive = false;
+  if (canSpeak) try { speechSynthesis.cancel(); } catch (e) {}
+}
+function questionMusic(text, cue = "question") {
+  hush(); setMusic(null);
+  if (prefs.read && canSpeak) {
+    questionReadTimer = setTimeout(() => { questionReadTimer = null; speak(text); setMusic(cue); }, 150);
+  } else setMusic(cue);
+}
+
+let actx = null;
+function tone(freqs, dur = 0.14, type = "triangle", gap = 0.11) {
+  try {
+    actx = actx || new (window.AudioContext || window.webkitAudioContext)();
+    if (actx.state === "suspended") actx.resume();
+    freqs.forEach((f, i) => {
+      const o = actx.createOscillator(), g = actx.createGain();
+      const t = actx.currentTime + i * gap;
+      o.type = type; o.frequency.value = f;
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.exponentialRampToValueAtTime(0.25, t + 0.02);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+      o.connect(g); g.connect(actx.destination); o.start(t); o.stop(t + dur + 0.02);
+    });
+  } catch (e) {}
+}
+const sndRight = () => tone([523, 659, 784, 1047], 0.18);
+const sndWrong = () => tone([330, 262], 0.25, "sine", 0.18);
+const sndTap = () => tone([660], 0.07);
+const sndStar = () => tone([784, 988, 1175, 1568, 1175, 1568], 0.12, "square", 0.08);
+
+/* ===== Confetti ===== */
+const reduceMotion = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
+function confetti(n = 120) {
+  if (reduceMotion) return;
+  const cv = $("confetti"), ctx = cv.getContext("2d");
+  const W = cv.width = innerWidth, H = cv.height = innerHeight;
+  const cols = ["#FFC83D", "#FF6B57", "#3CCB7F", "#4CB8FF", "#FF7FC8", "#FFFFFF"];
+  const parts = Array.from({ length: n }, () => ({
+    x: W / 2 + (Math.random() - 0.5) * W * 0.3, y: H * 0.45, vx: (Math.random() - 0.5) * 16, vy: -Math.random() * 16 - 6,
+    s: 6 + Math.random() * 8, c: pick(cols), r: Math.random() * 6, vr: (Math.random() - 0.5) * 0.4,
+  }));
+  let frames = 0;
+  (function step() {
+    ctx.clearRect(0, 0, W, H);
+    parts.forEach((p) => {
+      p.vy += 0.45; p.x += p.vx; p.y += p.vy; p.r += p.vr; p.vx *= 0.99;
+      ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.r); ctx.fillStyle = p.c; ctx.fillRect(-p.s / 2, -p.s / 4, p.s, p.s / 2); ctx.restore();
+    });
+    if (++frames < 150) requestAnimationFrame(step); else ctx.clearRect(0, 0, W, H);
+  })();
+}
+
+/* ===== Screens ===== */
+function show(screen) {
+  hush();
+  ["home", "board", "final"].forEach((s) => { $("scr-" + s).hidden = s !== screen; });
+  $("modal").hidden = true;
+  if (S) S.screen = screen;
+  setMusic(screen === "home" ? "home" : null);
+  window.scrollTo(0, 0);
+}
+
+/* ----- Home ----- */
+function renderHome() {
+  $("team-count").innerHTML = [2, 3, 4, 5, 6].map((n) =>
+    `<button type="button" class="chip round" data-n="${n}" aria-pressed="${prefs.count === n}">${n}</button>`).join("");
+  $("names").innerHTML = Array.from({ length: prefs.count }, (_, i) =>
+    `<input id="name-${i}" type="text" maxlength="22" autocomplete="off" aria-label="Team ${i + 1} name" placeholder="${DEFAULT_NAMES[i]}" value="${esc(prefs.names[i] === DEFAULT_NAMES[i] ? "" : prefs.names[i] || "")}">`).join("");
+  $("answers").innerHTML = ANSWER_STYLES.map((o) =>
+    `<button type="button" class="chip" data-ans="${o.id}" aria-pressed="${prefs.say === o.id}">${o.name}<small>${o.sub}</small></button>`).join("");
+  $("penalty").innerHTML = PENALTIES.map((o) =>
+    `<button type="button" class="chip" data-pen="${o.id}" aria-pressed="${prefs.penalty === o.id}">${o.name}<small>${o.sub}</small></button>`).join("");
+  // Steals need the answer to stay hidden after a miss, so they only work with multiple choice
+  $("steal-toggle").hidden = prefs.say === "say";
+  $("steal-toggle").setAttribute("aria-pressed", String(!!prefs.steal));
+  $("music-toggle").setAttribute("aria-pressed", String(prefs.music));
+  $("read-toggle").setAttribute("aria-pressed", String(prefs.read && canSpeak));
+  $("read-toggle").hidden = !canSpeak;
+  $("cats").innerHTML = CATS.map((c) => `<span class="chip static">${c.emoji} ${esc(c.name)}<small>${esc(c.sub)}</small></span>`).join("");
+  const saved = load("mfj-game", null);
+  $("resume").hidden = !(saved && saved.cols);
+}
+function readNames() {
+  for (let i = 0; i < prefs.count; i++) {
+    const el = $("name-" + i);
+    if (el) prefs.names[i] = el.value.trim() || DEFAULT_NAMES[i];
+  }
+  save("mfj-prefs", prefs);
+}
+function setPref(key, val) { readNames(); prefs[key] = val; save("mfj-prefs", prefs); renderHome(); sndTap(); }
+$("team-count").addEventListener("click", (e) => { const b = e.target.closest("[data-n]"); if (b) setPref("count", +b.dataset.n); });
+$("answers").addEventListener("click", (e) => { const b = e.target.closest("[data-ans]"); if (b) setPref("say", b.dataset.ans); });
+$("penalty").addEventListener("click", (e) => { const b = e.target.closest("[data-pen]"); if (b) setPref("penalty", b.dataset.pen); });
+$("steal-toggle").addEventListener("click", () => setPref("steal", !prefs.steal));
+$("read-toggle").addEventListener("click", () => setPref("read", !prefs.read));
+$("music-toggle").addEventListener("click", () => { setPref("music", !prefs.music); syncMusic(); });
+$("go-play").addEventListener("click", () => { readNames(); newGame(); startBoard(); });
+$("resume").addEventListener("click", () => { const saved = load("mfj-game", null); if (saved && saved.cols) resume(saved); });
+
+/* ----- Board ----- */
+function startBoard() { show("board"); renderBoard(); }
+/* Scores stay current behind an open clue too */
+function renderScores() {
+  $("scores").innerHTML = S.teams.map((t, i) =>
+    `<button type="button" class="score ${i === S.turn ? "turn" : ""}" data-t="${i}" aria-label="${esc(t.name)}: ${t.score} points. Adjust score"><span>${esc(t.name)}</span><span class="pts">${t.score}</span></button>`).join("");
+}
+function renderBoard() {
+  renderScores();
+  $("round-tag").textContent = (S.round === 2 ? "Double Jeopardy · Double points!" : "Round 1")
+    + (S.penalty === "all" ? " · Misses lose points" : "")
+    + (S.say ? " · Say it out loud" : S.steal ? " · Steals on" : "");
+  $("round-tag").classList.toggle("double", S.round === 2);
+  $("turn-line").textContent = `${S.teams[S.turn].name}, pick a square!`;
+  $("board").innerHTML = S.cols.map((col, ci) => {
+    const cat = catById(col.cat);
+    return `<div class="col">
+      <div class="cat-head"><span class="e" aria-hidden="true">${cat.emoji}</span><span class="n">${esc(cat.name)}</span></div>
+      ${col.clues.map((cl, ri) => cl.done
+        ? `<button type="button" class="tile done" disabled aria-label="${esc(cat.name)} ${cl.value}, done">${cl.ok ? "✓" : "·"}</button>`
+        : `<button type="button" class="tile" data-c="${ci}" data-r="${ri}" aria-label="${esc(cat.name)} for ${cl.value}">${cl.value}</button>`).join("")}
+    </div>`;
+  }).join("");
+  $("quit").textContent = "🏠 Home";
+  delete $("quit").dataset.armed;
+  saveGame();
+}
+$("board").addEventListener("click", (e) => {
+  const t = e.target.closest(".tile[data-c]"); if (!t) return;
+  openClue(+t.dataset.c, +t.dataset.r);
+});
+$("scores").addEventListener("click", (e) => { const b = e.target.closest("[data-t]"); if (b) openAdjust(+b.dataset.t); });
+$("quit").addEventListener("click", () => {
+  const b = $("quit");
+  // The game stays saved, so "Resume" on the home screen brings it back
+  if (b.dataset.armed) { saveGame(); S = null; show("home"); renderHome(); return; }
+  b.dataset.armed = "1"; b.textContent = "Tap again to quit";
+  setTimeout(() => { if (b.dataset.armed) { delete b.dataset.armed; b.textContent = "🏠 Home"; } }, 3000);
+});
+
+/* Host tool: fix a team's score after a judging call ("we'll accept that"). */
+function openAdjust(t) {
+  const team = S.teams[t];
+  $("clue").innerHTML = `
+    <div class="clue-top"><span class="cat-pill">Adjust score</span><span class="val">${esc(team.name)}</span></div>
+    <p class="q" id="clue-q">${team.score}</p>
+    <div class="wagers" id="adj">${[-500, -100, 100, 500].map((v) => `<button type="button" class="btn ${v < 0 ? "red" : "green"}" data-v="${v}">${v > 0 ? "+" : "−"}${Math.abs(v)}</button>`).join("")}</div>
+    <div class="clue-actions"><button type="button" class="btn alt" id="adj-done">Done</button></div>`;
+  $("modal").hidden = false;
+  $("adj").onclick = (e) => {
+    const b = e.target.closest("[data-v]"); if (!b) return;
+    team.score += +b.dataset.v; sndTap();
+    $("clue-q").textContent = team.score;
+    saveGame();
+  };
+  $("adj-done").onclick = () => { $("modal").hidden = true; renderBoard(); };
+  $("adj-done").focus({ preventScroll: true });
+}
+
+/* ----- Clue ----- */
+let current = null;
+/* Bets for a Daily Double: 0, a quarter, half, three quarters, or the most you can bet. */
+function betOptions(max) {
+  const names = ["Play it safe", "A quarter", "Half", "Three quarters", "All in!"];
+  const out = [], seenV = new Set();
+  [0, 0.25, 0.5, 0.75, 1].forEach((f, i) => {
+    const v = f === 1 ? max : Math.round((max * f) / 100) * 100;
+    if ((f > 0 && v <= 0) || v > max || seenV.has(v)) return;
+    seenV.add(v); out.push({ v, t: names[i] });
+  });
+  return out;
+}
+const betButtons = (opts) => `<div class="wagers">${opts.map((o, i) => `<button type="button" class="btn ${i === opts.length - 1 && o.v > 0 ? "" : "alt"}" data-v="${o.v}">${o.t} (${o.v})</button>`).join("")}</div>`;
+/* Daily Double: bet first, up to your score or the round's top square value, whichever is more. No passing, no steals. */
+function openStarBet(ci, ri) {
+  const col = S.cols[ci], cl = col.clues[ri], cat = catById(col.cat);
+  const team = S.teams[S.turn], sc = team.score, max = Math.max(sc, 500 * S.round), opts = betOptions(max);
+  current = { ci, ri, betting: true };
+  $("clue").innerHTML = `
+    <div class="clue-top"><span class="cat-pill">${cat.emoji} ${esc(cat.name)}</span><span class="val">${cl.value} square</span></div>
+    <div class="star-banner">⭐ Daily Double! ⭐</div>
+    <div class="who" id="clue-q">${esc(team.name)}</div>
+    <p class="say-hint">You have <strong>${sc}</strong> points. Bet up to <strong>${max}</strong>. A right answer wins your bet, and a miss loses it. Only your team can answer.</p>
+    <div id="clue-result">${betButtons(opts)}</div>`;
+  $("modal").hidden = false;
+  sndStar();
+  $("clue-result").onclick = (e) => {
+    const b = e.target.closest("[data-v]"); if (!b) return;
+    $("clue-result").onclick = null; hush(); sndTap(); openClue(ci, ri, +b.dataset.v);
+  };
+  const first = $("clue-result").querySelector(".btn"); if (first) first.focus({ preventScroll: true });
+  if (prefs.read) speak(`Daily Double! ${team.name}, you have ${sc} points. You can bet up to ${max}.`);
+}
+
+/* bet: the Daily Double bet. who: the team answering. tried: teams that already missed or passed this square.
+   struck: choices already crossed out by a wrong pick. note: shown under the team name ("Team 1 missed. Steal it!"). */
+function openClue(ci, ri, bet, who = S.turn, tried = [], struck = [], note = "") {
+  setMusic(null); hush();
+  const col = S.cols[ci], cl = col.clues[ri], cat = catById(col.cat);
+  const isStar = S.stars.some((s) => s.c === ci && s.r === ri);
+  if (isStar && bet === undefined) return openStarBet(ci, ri);
+  const team = S.teams[who], item = qk(cl.k);
+  // Keep the same choice order when a square moves to the next team
+  const order = current && current.ci === ci && current.ri === ri && current.order ? current.order : shuffle([item.a, ...item.w]);
+  current = { ci, ri, item, isStar, bet, who, tried, struck, order, value: isStar ? bet : cl.value };
+  const passBtn = isStar ? "" : `<button type="button" class="btn alt small" id="clue-pass">🙅 Pass</button>`;
+  $("clue").innerHTML = `
+    <div class="clue-top"><span class="cat-pill">${cat.emoji} ${esc(cat.name)}</span><span class="val">${current.value} points</span></div>
+    ${isStar ? `<div class="star-banner">⭐ Daily Double · ${esc(team.name)} bet ${bet} ⭐</div>` : ""}
+    <div class="who">${esc(team.name)}${note ? ` <small>${esc(note)}</small>` : ""}</div>
+    <p class="q" id="clue-q">${esc(item.text)}</p>
+    ${S.say ? `<p class="say-hint">Talk it over, then give your answer out loud.</p>`
+      : `<div class="choices" id="choices">${order.map((c, i) => `<button type="button" class="choice${struck.includes(i) ? " wrong" : ""}" data-i="${i}"${struck.includes(i) ? " disabled" : ""}><span class="k">${"ABCD"[i]}</span><span>${esc(c)}</span></button>`).join("")}</div>`}
+    <div id="clue-result"></div>
+    <div class="clue-actions" id="clue-actions"></div>`;
+  $("modal").hidden = false;
+  sndTap();
+  const sayText = (note ? note + " " + team.name + ". " : "") + item.text
+    + (S.say ? "" : " " + order.map((c, i) => (struck.includes(i) ? "" : "ABCD"[i] + ". " + c + ".")).join(" "));
+  const sayQ = () => speak(sayText);
+  const speakBtn = canSpeak ? `<button type="button" class="btn alt small" data-g="speak">🔊 Read aloud</button>` : "";
+  questionMusic(sayText);
+  const acts = $("clue-actions");
+  if (S.say) {
+    acts.innerHTML = `<button type="button" class="btn" data-g="show">👀 Show the answer</button>${speakBtn}${passBtn}`;
+  } else {
+    acts.innerHTML = speakBtn + passBtn;
+    $("choices").onclick = (e) => { const b = e.target.closest(".choice:not([disabled])"); if (b && !current.answered) answer(+b.dataset.i); };
+  }
+  acts.onclick = (e) => {
+    const b = e.target.closest("[data-g]"); if (!b) return;
+    const g = b.dataset.g;
+    if (g === "speak") sayQ();
+    else if (g === "show") {
+      // Say-it mode: show the answer, then the host (or the team, on the honor system) judges it
+      setMusic(null); hush(); sndTap();
+      const hint = $("clue").querySelector(".say-hint"); if (hint) hint.remove();
+      $("clue-result").innerHTML = `<div class="answer-box"><small>The answer is</small><b>${esc(item.a)}</b></div>`;
+      acts.innerHTML = `<button type="button" class="btn green" data-g="yes">✓ Correct</button><button type="button" class="btn red" data-g="no">✗ Incorrect</button>`;
+      if (prefs.read) speak("The answer is " + item.a + ".");
+    } else if (g === "yes") win();
+    else if (g === "no") miss();
+  };
+  if ($("clue-pass")) $("clue-pass").onclick = passClue;
+  const first = $("clue").querySelector(".choice:not([disabled])") || acts.querySelector(".btn");
+  if (first) first.focus({ preventScroll: true });
+}
+function answer(i) {
+  const btn = $("choices").children[i];
+  if (current.order[i] === current.item.a) { btn.classList.add("right"); return win(); }
+  btn.classList.add("wrong"); btn.disabled = true;
+  miss(i);
+}
+function win() {
+  const team = S.teams[current.who];
+  team.score += current.value;
+  endClue("ok", pick(CHEERS), `+${current.value} for ${esc(team.name)}`);
+}
+/* A miss costs the square's value (or the Daily Double bet) when misses lose points.
+   With steals on, the first wrong pick on a square gives the next team one chance, with that choice crossed out. */
+function miss(i) {
+  const team = S.teams[current.who];
+  const lose = current.value > 0 && (current.isStar || S.penalty === "all");
+  if (lose) team.score -= current.value;
+  const sub = lose ? `−${current.value} for ${esc(team.name)}.` : "No points lost.";
+  const next = !S.say && S.steal && !current.isStar && !current.struck.length ? nextTeam(current.tried.concat(current.who)) : -1;
+  if (next < 0) return endClue("no", pick(COMFORT), lose ? sub : "No points this time.");
+  setMusic(null); hush(); sndWrong();
+  current.answered = true;
+  $("choices").classList.add("locked");
+  const nx = S.teams[next], { ci, ri, tried, struck, who, value } = current;
+  $("clue-result").innerHTML = `<div class="result no"><h3>✗ ${pick(COMFORT)}</h3><p>${sub}</p><p><strong>${esc(nx.name)}</strong>, want to steal it for ${value}?</p></div>`;
+  $("clue-actions").innerHTML = `<button type="button" class="btn" id="clue-steal">⚡ ${esc(nx.name)} steals</button><button type="button" class="btn alt" id="clue-reveal">No steal. Show the answer</button>`;
+  $("clue-actions").onclick = null;
+  $("clue-steal").onclick = () => openClue(ci, ri, undefined, next, tried.concat(who), struck.concat(i), `${team.name} missed. Steal it!`);
+  $("clue-reveal").onclick = () => endClue("pass", "No steal", "No more points change hands.");
+  $("clue-steal").focus({ preventScroll: true });
+  renderScores(); saveGame();
+  if (prefs.read) speak(`${team.name} missed. ${nx.name}, do you want to steal it?`);
+}
+/* The next team after the one answering that hasn't already tried this square. */
+function nextTeam(tried) {
+  const n = S.teams.length;
+  for (let k = 1; k < n; k++) { const j = (current.who + k) % n; if (!tried.includes(j)) return j; }
+  return -1;
+}
+/* Pass: no points won or lost, and the next team gets a chance. Daily Doubles can't be passed. */
+function passClue() {
+  if (!current || current.answered) return;
+  sndTap();
+  const tried = current.tried.concat(current.who), next = nextTeam(tried);
+  if (next >= 0) return openClue(current.ci, current.ri, undefined, next, tried, current.struck, `${S.teams[current.who].name} passed. Your chance!`);
+  endClue("pass", "Everybody passed", "No points won or lost.");
+}
+/* Close out a square: mark it done, show the right answer and the fact. kind: "ok", "no", or "pass". */
+function endClue(kind, head, sub) {
+  setMusic(null); hush();
+  current.answered = true;
+  const cl = S.cols[current.ci].clues[current.ri];
+  cl.done = true; cl.ok = kind === "ok"; cl.by = kind === "ok" ? current.who : null;
+  const ch = $("choices");
+  if (ch) {
+    ch.classList.add("locked");
+    [...ch.children].forEach((b, j) => {
+      b.disabled = true;
+      if (current.order[j] === current.item.a) b.classList.add("right"); else if (!b.classList.contains("wrong")) b.classList.add("dim");
+    });
+  }
+  const hint = $("clue").querySelector(".say-hint"); if (hint) hint.remove();
+  const box = $("clue-result").querySelector(".answer-box");
+  const answerLine = kind === "ok" || box ? "" : `<p>The answer is <b>${esc(current.item.a)}</b>.</p>`;
+  $("clue-result").innerHTML = (box ? box.outerHTML : "")
+    + `<div class="result ${kind}"><h3>${kind === "ok" ? "🎉 " : kind === "no" ? "✗ " : "🙅 "}${head}</h3><p>${sub}</p>${answerLine}<p>${current.item.f}</p></div>`;
+  $("clue-actions").onclick = null;
+  $("clue-actions").innerHTML = `<button type="button" class="btn green" id="clue-done">Back to the board ▶</button>`;
+  $("clue-done").onclick = closeClue;
+  $("clue-done").focus({ preventScroll: true });
+  if (kind === "ok") { sndRight(); confetti(current.isStar ? 220 : 110); } else if (kind === "no") sndWrong();
+  if (prefs.read) speak(head + ". " + (kind === "ok" ? "" : "The answer is " + current.item.a + ". ") + plain(current.item.f));
+  renderScores(); saveGame();
+}
+function closeClue() {
+  setMusic(null); hush();
+  $("modal").hidden = true;
+  S.turn = (S.turn + 1) % S.teams.length;
+  current = null;
+  const left = S.cols.some((c) => c.clues.some((cl) => !cl.done));
+  if (left) renderBoard(); else if (S.round === 1) startRoundBreak(); else startFinal();
+}
+
+/* ----- Between rounds: Double Jeopardy or straight to Final Jeopardy ----- */
+const podium = (ranked, top, extra = () => "") => `<div class="podium">${ranked.map((r) =>
+  `<div class="row ${r.score === top ? "win" : ""}"><span aria-hidden="true">${r.score === top ? "🥇" : "⭐"}</span><span class="nm">${esc(r.name)}${extra(r)}</span><span class="pts">${r.score}</span></div>`).join("")}</div>`;
+function startRoundBreak() { show("final"); S.screen = "break"; renderRoundBreak(); }
+function renderRoundBreak() {
+  const ranked = S.teams.slice().sort((a, b) => b.score - a.score);
+  $("final-card").innerHTML = `<div class="trophy" aria-hidden="true">🎉</div><h2>Round 1 complete!</h2>
+    ${podium(ranked, ranked[0].score)}
+    <p>What's next?</p>
+    <div class="next-choices">
+      <button type="button" class="next-choice" id="go-double">
+        <b>Double Jeopardy ▶</b><span>Same categories, new clues, double points, and 2 Daily Doubles.</span>
+      </button>
+      <button type="button" class="next-choice alt" id="go-final">
+        <b>Final Jeopardy ⭐</b><span>Short on time? Skip ahead to the last clue.</span>
+      </button>
+    </div>`;
+  $("go-double").onclick = () => { sndTap(); startDoubleRound(); };
+  $("go-final").onclick = () => { sndTap(); startFinal(); };
+  saveGame();
+}
+
+/* ----- Final Jeopardy -----
+   All teams play at once: bets are typed in hidden, everyone sees the clue together while the music plays,
+   then the host reveals the answer and marks each team right or wrong. */
+function startFinal() { Object.assign(S.final, { step: 0, wagers: [], results: [], order: null, scored: false }); show("final"); renderFinal(); }
+function renderFinal() {
+  const F = S.final, item = finalItem(), fin = item.fin, card = $("final-card");
+  setMusic(null); hush();
+  saveGame();
+  if (F.step === 0) {
+    card.innerHTML = `<div class="trophy" aria-hidden="true">⭐</div><h2>Final Jeopardy!</h2>
+      <p>Today's category is <strong>${fin.emoji} ${esc(fin.name)}</strong>.</p>
+      <p class="note">Each team bets up to its score. Teams at 0 or below play for bragging rights.</p>
+      <button type="button" class="btn big" id="f-go">Place bets ▶</button>`;
+    $("f-go").onclick = () => { sndTap(); F.step = 1; renderFinal(); };
+    if (prefs.read) speak("Final Jeopardy! Today's category is " + fin.name + ".");
+    setMusic("final");
+    return;
+  }
+  if (F.step === 1) {
+    card.innerHTML = `<h2>Place your bets</h2>
+      <p class="note">Category: ${fin.emoji} ${esc(fin.name)}. Teams send their bets to the host, who types them in. Bets stay hidden until the reveal.</p>
+      <div class="final-rows" id="f-rows">${S.teams.map((t, i) => {
+        const max = Math.max(0, t.score);
+        return `<div class="frow"><span class="nm">${esc(t.name)}<small>${t.score} points${max ? ` · bet 0 to ${max}` : ""}</small></span>
+          ${max ? `<input class="secret" id="w-${i}" type="text" inputmode="numeric" autocomplete="off" spellcheck="false" aria-label="${esc(t.name)} bet" placeholder="0"><button type="button" class="btn alt small" data-all="${i}">All in</button>`
+            : `<span class="pride">Bragging rights only</span>`}</div>`;
+      }).join("")}</div>
+      <p class="note" id="w-err" role="alert"></p>
+      <button type="button" class="btn big" id="w-go">Lock bets & show the clue ▶</button>`;
+    $("f-rows").onclick = (e) => { const b = e.target.closest("[data-all]"); if (b) { $("w-" + b.dataset.all).value = S.teams[+b.dataset.all].score; sndTap(); } };
+    $("w-go").onclick = () => {
+      const bad = [];
+      const wagers = S.teams.map((t, i) => {
+        const el = $("w-" + i); if (!el) return 0;
+        const v = parseInt(el.value.replace(/[^\d]/g, "") || "0", 10);
+        if (v > Math.max(0, t.score)) bad.push(t.name);
+        return v;
+      });
+      if (bad.length) { $("w-err").textContent = `Too high for ${bad.join(", ")}. A team can bet up to its score.`; sndWrong(); return; }
+      F.wagers = wagers; F.step = 2; sndTap(); renderFinal();
+    };
+    setMusic("final");
+    return;
+  }
+  F.order = F.order || shuffle([item.a, ...item.w]);
+  const choicesHtml = (reveal) => S.say ? "" : `<div class="choices locked">${F.order.map((c, i) =>
+    `<div class="choice${reveal ? (c === item.a ? " right" : " dim") : ""}"><span class="k">${"ABCD"[i]}</span><span>${esc(c)}</span></div>`).join("")}</div>`;
+  if (F.step === 2) {
+    card.innerHTML = `<span class="cat-pill">${fin.emoji} ${esc(fin.name)}</span>
+      <p class="q" id="clue-q">${esc(item.text)}</p>
+      ${choicesHtml(false)}
+      <p class="say-hint">${S.say ? "Each team writes down its answer" : "Each team picks a letter"} and sends it to the host before the music ends.</p>
+      <div class="clue-actions"><button type="button" class="btn" id="f-reveal">👀 Reveal the answer</button>${canSpeak ? `<button type="button" class="btn alt small" id="f-speak">🔊 Read aloud</button>` : ""}</div>`;
+    const sayText = item.text + (S.say ? "" : " " + F.order.map((c, i) => "ABCD"[i] + ". " + c + ".").join(" "));
+    if ($("f-speak")) $("f-speak").onclick = () => speak(sayText);
+    $("f-reveal").onclick = () => { sndTap(); F.step = 3; renderFinal(); };
+    questionMusic(sayText, "final");
+    return;
+  }
+  if (F.step === 3) {
+    const letter = S.say ? "" : "ABCD"[F.order.indexOf(item.a)] + ". ";
+    card.innerHTML = `<span class="cat-pill">${fin.emoji} ${esc(fin.name)}</span>
+      <p class="q">${esc(item.text)}</p>
+      ${choicesHtml(true)}
+      <div class="answer-box"><small>The answer is</small><b>${esc(letter + item.a)}</b></div>
+      <p class="note">${item.f}</p>
+      <p>Mark each team's answer:</p>
+      <div class="final-rows" id="f-judge">${S.teams.map((t, i) => `<div class="frow"><span class="nm">${esc(t.name)}<small>Bet ${F.wagers[i]}</small></span>
+        <div class="judge" role="group" aria-label="${esc(t.name)} answer">
+          <button type="button" class="chip okc" data-t="${i}" data-ok="1" aria-pressed="${F.results[i] === true}">✓ Right</button>
+          <button type="button" class="chip noc" data-t="${i}" data-ok="0" aria-pressed="${F.results[i] === false}">✗ Wrong</button>
+        </div></div>`).join("")}</div>
+      <button type="button" class="btn big" id="f-score">See who won 🏆</button>`;
+    const ready = () => { $("f-score").disabled = S.teams.some((_, i) => F.results[i] === undefined || F.results[i] === null); };
+    $("f-judge").onclick = (e) => {
+      const b = e.target.closest("[data-t]"); if (!b) return;
+      const i = +b.dataset.t; F.results[i] = b.dataset.ok === "1"; sndTap();
+      b.parentNode.querySelectorAll(".chip").forEach((x) => x.setAttribute("aria-pressed", String(x === b)));
+      ready(); saveGame();
+    };
+    $("f-score").onclick = () => {
+      if (!F.scored) { S.teams.forEach((t, i) => { t.score += F.results[i] ? F.wagers[i] : -F.wagers[i]; }); F.scored = true; }
+      F.step = 4; renderFinal();
+    };
+    ready();
+    if (prefs.read) speak("The answer is " + item.a + ".");
+    return;
+  }
+  // step 4: results
+  const allCols = S.past.concat(S.cols);
+  const rightBy = (i) => allCols.reduce((n, c) => n + c.clues.filter((cl) => cl.ok && cl.by === i).length, 0);
+  const ranked = S.teams.map((t, i) => ({ ...t, i, right: rightBy(i) })).sort((a, b) => b.score - a.score);
+  const top = ranked[0].score, winners = ranked.filter((r) => r.score === top);
+  const title = winners.length > 1 ? "It's a tie!" : `${esc(winners[0].name)} wins!`;
+  const delta = (r) => { const w = F.wagers[r.i] || 0; return w ? (F.results[r.i] ? ` · Final +${w}` : ` · Final −${w}`) : ""; };
+  card.innerHTML = `<div class="trophy" aria-hidden="true">🏆</div><h2>${title}</h2>
+    ${podium(ranked, top, (r) => `<small>${r.right} board clue${r.right === 1 ? "" : "s"} right${delta(r)}</small>`)}
+    <p class="note">Thanks for a great year, everyone!</p>
+    <div class="clue-actions">
+      <button type="button" class="btn big" id="again">▶ New game</button>
+      <button type="button" class="btn alt" id="home">🏠 Home</button>
+    </div>`;
+  $("again").onclick = () => { newGame(); startBoard(); };
+  $("home").onclick = () => { try { localStorage.removeItem("mfj-game"); } catch (e) {} S = null; show("home"); renderHome(); };
+  confetti(260); tone([523, 659, 784, 1047, 784, 1047], 0.2, "triangle", 0.14);
+  if (prefs.read) speak(plain(title));
+}
+
+/* ===== Boot (keeps a game in progress across page updates and refreshes) ===== */
+function resume(saved) {
+  S = saved;
+  if (S.screen === "break") startRoundBreak();
+  else if (S.screen === "final") { show("final"); renderFinal(); }
+  else startBoard();
+}
+function start(data) {
+  renderHome();
+  if (data && data.S && data.S.cols) resume(data.S); else show("home");
+}
+window.claude?.hot?.snapshot?.(() => ({ S }));
+window.claude?.hot?.ready ? window.claude.hot.ready(start) : start(window.claude?.hot?.data ?? {});
+</script>
+
+</body>
+</html>
