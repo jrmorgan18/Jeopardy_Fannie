@@ -300,8 +300,8 @@ h1, h2, h3 { font-family: var(--font-display); font-weight: 700; text-transform:
 <script>
 /* ===== Question bank =====
    Each question: [difficulty 1–5, emoji, question, answer, [3 wrong answers], fact shown after answering]. <b> marks the answer in the fact.
-   Every category has two questions at each difficulty. Each game splits them at random: one goes on the Round 1 board,
-   the other on the Double Jeopardy board. Fannie Mae and DUS facts come from public Fannie Mae, FHFA, and Multifamily Guide sources. */
+   Every category has two questions at each difficulty. Each game splits them at random between the two boards,
+   with the AIFEL question fixed at AI 100 in Round 1. Fannie Mae and DUS facts come from public Fannie Mae, FHFA, and Multifamily Guide sources. */
 const CATS = [
  { id: "fannie", name: "Fannie Mae", emoji: "🏛️", sub: "History, mission, and the numbers", qs: [
   [1, "🔤", "The nickname “Fannie Mae” comes from the initials of what official name?", "Federal National Mortgage Association", ["Federal National Mortgage Administration", "First National Mortgage Association", "Federal Network of Mortgage Agencies"], "FNMA stands for the <b>Federal National Mortgage Association</b>. Say F-N-M-A fast and you get “Fannie Mae.”"],
@@ -420,8 +420,10 @@ function buildRounds() {
   CATS.forEach((cat) => {
     const a = [], b = [];
     [1, 2, 3, 4, 5].forEach((d) => {
-      const idx = shuffle(cat.qs.map((q, i) => (q[0] === d ? i : -1)).filter((i) => i >= 0));
-      a.push(idx[0]); b.push(idx[1] ?? idx[0]);
+      const idx = cat.qs.map((q, i) => (q[0] === d ? i : -1)).filter((i) => i >= 0);
+      // The AIFEL question is the second difficulty-1 entry in the AI category.
+      const [first, second = first] = cat.id === "ai" && d === 1 ? idx.reverse() : shuffle(idx);
+      a.push(first); b.push(second);
     });
     r1.push(column(cat, a, 1)); r2.push(column(cat, b, 2));
   });
